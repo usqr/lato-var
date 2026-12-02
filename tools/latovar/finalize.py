@@ -18,6 +18,7 @@ from config import FAMILY, WEIGHTS, Style
 RIBBI = ("Regular", "Bold")
 ELIDABLE = 0x2
 VERSION_TAG = "LatoVar build"
+GASP_GRAY = 0x2
 SMART_DROPOUT = bytes.fromhex("b801ff85b0048d")  # PUSHW 511 SCANCTRL PUSHB 4 SCANTYPE
 
 
@@ -120,6 +121,19 @@ def add_smart_dropout(font: TTFont) -> None:
         prep.fromBytecode(SMART_DROPOUT + code)
 
 
+def add_gasp_gray(font: TTFont) -> None:
+    """Permit grayscale smoothing at all sizes.
+
+    The FontLab 'gasp' does not permit it up to 16 ppem, so Windows GDI shows
+    black-and-white text when ClearType is off.
+    """
+    if "gasp" not in font:
+        return
+    ranges = font["gasp"].gaspRange
+    for ppem in ranges:
+        ranges[ppem] |= GASP_GRAY
+
+
 def strip_names(font: TTFont) -> None:
     for record in font["name"].names:
         text = record.toUnicode()
@@ -153,6 +167,7 @@ def finalize(source: Path, style: Style) -> TTFont:
     set_names(font, style.italic, version, style.family)
     set_style_bits(font, style.italic)
     add_smart_dropout(font)
+    add_gasp_gray(font)
     buildStatTable(font, stat_axes(style.italic), elidedFallbackName="Regular", macNames=False)
     font["name"].removeNames(platformID=1)
     font["name"].removeUnusedNames(font)
