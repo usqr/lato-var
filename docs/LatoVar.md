@@ -61,7 +61,7 @@ The full build takes about 1.5 minutes. The tests take about 3 minutes.
 |---|---|---|
 | `fl9` | `pipeline.py fl9` | Writes a build copy of each VFJ: without old TT hints, with the design fixes (`design_fixes.py`) and the LatoVar family name. FontLab 9 opens each copy, exports DesignSpace + UFO masters and a hinted "Variable TT", and quits. |
 | `reference` | `pipeline.py reference` | Decomposes glyphs with mixed components/contours in copies of the UFO masters. fontc builds an unhinted reference VF. |
-| `finalize` | `pipeline.py finalize` | Adds minimum-distance links to the hinting (`hinting.py`). For the full version, moves the default to Regular. Sets the names, STAT (`wght` + `ital`), style bits and smart dropout control. Writes TTF and WOFF2. |
+| `finalize` | `pipeline.py finalize` | Adds minimum-distance links to the hinting (`hinting.py`). For the full version, moves the default to Regular. Sets the names, STAT (`wght` + `ital`), style bits, smart dropout control and the `gasp` grayscale bit. Writes TTF and WOFF2. |
 | `proof` | `pipeline.py proof` | Renders PNG proofs and copies the HTML specimen to `build/LatoVar/proof/`. |
 
 The VFJ sources in `sources/` do not change.
@@ -111,6 +111,7 @@ Hinting failures of the upright font at 9, 12 and 16 px (all mapped glyphs):
 | `tools/latovar/fl9_export.vfpy` | Script that FontLab 9 runs |
 | `tools/latovar/fl9_run.py` | Starts FontLab 9, prepares the VFJ copies |
 | `tools/latovar/design_fixes.py` | Fixes for the design data in the VFJ copies |
+| `tools/windows/render.cs` | Renderer for the manual Windows test (GDI and DirectWrite) |
 | `tools/latovar/hinting.py` | Minimum-distance links for the TrueType hinting |
 | `tools/latovar/preflight.py` | Makes the UFO masters compatible for fontc |
 | `tools/latovar/reference.py` | fontc reference build |

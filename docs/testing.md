@@ -71,8 +71,30 @@ prove that the two versions have the same outlines.
 | Every kerning pair | The pair test uses the letters with the most kerning; the compiler-parity tests cover the GPOS table as a whole |
 | Every combination of OpenType lookups | Too many. The tests use the features that users select |
 | Comparison with the old static Lato 3 fonts | The static fonts in `build/Lato3*/` are older than the 2025 source change |
-| Real Windows rendering | It needs a Windows machine; FreeType is the automatic approximation |
+| Real Windows rendering, automatically | It needs a Windows machine; FreeType is the automatic approximation. See the Windows test below for the manual procedure |
 | Legacy apps without variable font support | They show the default instance only: Regular (full version) or Hairline (lite version) |
+
+## Windows test (manual)
+
+`tools/windows/render.cs` renders the four fonts and Arial (the control) at
+9-14 px and nine weights, with GDI (monochrome, grayscale, ClearType) and
+DirectWrite. It needs only the C# compiler that is part of Windows:
+
+1. Install the four TTF fonts for all users and restart Windows.
+2. Compile: `C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /codepage:65001 /platform:x64 /r:System.Drawing.dll render.cs`
+3. Run `render.exe OUTPUT_DIR` and look at the PNG files.
+
+The text uses nominal advances, without kerning and ligatures.
+
+Results for v0.1.0 on Windows 11 25H2 (2026-12-02):
+
+| Finding | Status |
+|---|---|
+| GDI grayscale text is black-and-white at 9-14 px, because `gasp` does not permit grayscale up to 16 ppem | Fixed: `add_gasp_gray` in `finalize.py`. Only the GDI grayscale images change. Diagonals of weights 100-300 become faint in this mode |
+| Weights 100-300 have faint stems at small sizes in all smoothed modes | Open: y hints cannot fix it. Use weight 400 or more below 14 px, or add an optical size axis |
+| Upright 300 to 400 adds 39% ink at 12 px (GDI ClearType), 400 to 500 adds 6% | Open: a decision about the masters or the `avar` map for the designer |
+| Italic 900 is narrower than italic 800 at 12 px in GDI | Not a font error: the unrounded advances of the test text increase (41326 to 41587 units for the Latin part). GDI probably rounds them to pixels |
+| FreeType ink is within about 4% of GDI ClearType at weights 400-900 (9, 12 and 14 px), but 22-28% less at weight 100 | FreeType stays the approximation |
 
 ## Findings of the first run (2026-11-27)
 
