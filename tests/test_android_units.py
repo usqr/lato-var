@@ -129,3 +129,26 @@ def test_wait_for_boot_stops_when_the_emulator_stops(sdk):
     proc.wait()
     with pytest.raises(AndroidError, match="emulator stopped"):
         android.wait_for_boot(Device(sdk, "emulator-0"), proc)
+
+
+@pytest.mark.parametrize(
+    ("errors", "calls"),
+    ((["device offline"], 2), (["device offline"] * 3, 3), (["INSTALL_FAILED"], 1)),
+)
+def test_install_tries_again_only_when_the_device_is_offline(sdk, monkeypatch, errors, calls):
+    """Regression: adb was offline after the boot, and all the Android tests stopped."""
+    seen, left = [], list(errors)
+
+    def adb(self, *args, **kwargs):
+        seen.append(args)
+        if left:
+            raise AndroidError(left.pop(0))
+
+    monkeypatch.setattr(Device, "adb", adb)
+    device = Device(sdk, "emulator-0")
+    if len(errors) == 1 and errors[0] == "device offline":
+        android.install(device, "probe.apk", attempts=3, pause=0)
+    else:
+        with pytest.raises(AndroidError):
+            android.install(device, "probe.apk", attempts=3, pause=0)
+    assert len(seen) == calls

@@ -126,6 +126,14 @@ def test_hinting_present(font):
     )
     assert hinted / len(font.getGlyphOrder()) > 0.5
     assert font["gasp"].gaspRange.get(0xFFFF) == 0x0F
+
+
+def test_no_x_hints(font):
+    """FontLab x hints have no shared stem widths. Android (FreeType v35) obeys them."""
+    glyf = font["glyf"]
+    programs = {n: getattr(glyf[n], "program", None) for n in font.getGlyphOrder()}
+    bad = [n for n, p in programs.items() if p and any("SVTCA[1]" in x for x in p.getAssembly())]
+    assert not bad, f"{len(bad)} glyphs: {bad[:10]}"
     assert font["prep"].program.getBytecode().startswith(SMART_DROPOUT)
 
 

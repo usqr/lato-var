@@ -36,10 +36,11 @@ how probable is it for this pipeline?" The pipeline has these specific risks:
 | Interpolation | The ink area of every glyph grows with the weight (17 steps) | Glitches between the named instances |
 | Shaping (HarfBuzz) | No `.notdef` in Latin, Polish, Vietnamese, Cyrillic, Greek samples; `liga`, `kern`, mark and mkmk position, Serbian `locl`, `frac`, `sups`, `sinf`, `onum`, `case`, `ordn`, `tnum`, `ss01`–`ss07` | Broken OpenType features |
 | Hinting | `fpgm`, `prep`, `cvt`, `gasp`, smart dropout control, most glyphs instructed | Missing or partial hinting |
+| Hinting | No glyph program has x hints (`SVTCA[1]`) | Uneven stems on Android |
 | Hinting (FreeType) | For each mapped glyph at 9–20 px: hinted ink stays within one pixel of the outline, no part of the glyph is lost, no glyph vanishes; FreeType must change most bitmaps; a negative control must fail | Hinting that damages glyphs |
 | Visual parity | The FontLab VF and the fontc build render the same pixels (unhinted) | Outline differences that the bounds test does not see |
 | Visual regression | Waterfall, hinted 12 px waterfall and samples equal the approved baseline images | Unwanted changes between builds |
-| Android (optional) | The Android text stack draws the waterfall at 12, 16 and 28 px, with and without hinting, equal to the approved images; two renders are identical; the ink grows with the weight; hinting is active; a negative control must fail | Rendering faults that the FreeType mode of the other tests does not show |
+| Android (optional) | The Android text stack draws the waterfall at 12, 16 and 28 px, with and without hinting, equal to the approved images; two renders are identical; hinting keeps the stem widths of `H`, `n` and `l`; the ink grows with the weight; hinting is active; a negative control must fail | Rendering faults that the FreeType mode of the other tests does not show |
 | Release QA | FontBakery `universal` profile on the two fonts together; a FAIL is permitted only with a written reason | Known industry checks |
 | Known source bugs | Each known bug is still present (`test_known_issues.py`) | A fixed bug that stays on the ignore list |
 
@@ -130,6 +131,11 @@ Fixed in the pipeline (see [LatoVar.md](LatoVar.md)):
   minimum-distance links in `hinting.py`.
 - The default instance: the full version has Regular as the default.
 
+Fixed on 2026-12-02:
+
+- Uneven stems on Android. The FreeType v40 tests did not show this fault,
+  because v40 ignores almost all x movement.
+
 Known issues (not fixed, because they are design data or tool limits):
 
 - Hinting at wght 100–300: the min-distance links keep the horizontal
@@ -142,6 +148,11 @@ Known issues (not fixed, because they are design data or tool limits):
   differ from the reference by up to 2 units. The tests permit this.
 - `quarternote-musical` (U+2669) is a thin vertical line, not a quarter
   note. The design must come from the designer.
+- Italic `u` at wght 900 and 28 px: the hinted Android image has a white gap
+  near the bottom. The unhinted image does not. The x hints are not the
+  cause. The FreeType hinting check does not find this fault.
+- Hairline at 12 px on Android: the horizontal strokes are dark and the other
+  strokes are pale.
 - `f_j`, `f_f_j`: duplicate components; nested components (FontBakery).
 - The vertical metrics are the same as in the static Lato 3 fonts
   (FontBakery `win_ascent_and_descent`, `os2_metrics_match_hhea`).

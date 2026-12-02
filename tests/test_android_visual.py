@@ -25,14 +25,21 @@ pytestmark = [
 ]
 
 SIZES = (12, 16, 28)
+STEMS = ("H", "n", "l")
+STEM_TOLERANCE = 0.25  # pixels, for all stems of one letter together
 
 
 @pytest.fixture(scope="module")
-def waterfall():
-    """Cached waterfall renders. One emulator starts for all the tests."""
-    with android.emulator(android.find_sdk()) as device:
-        # "attempt" is a part of the cache key. A second attempt renders again.
-        yield cache(lambda ttf, px, hinted, attempt=1: device.waterfall(ttf, px, hinted))
+def device():
+    """One emulator starts for all the tests."""
+    with android.emulator(android.find_sdk()) as emulator:
+        yield emulator
+
+
+@pytest.fixture(scope="module")
+def waterfall(device):
+    """Cached waterfall renders. "attempt" is a part of the cache key."""
+    return cache(lambda ttf, px, hinted, attempt=1: device.waterfall(ttf, px, hinted))
 
 
 @pytest.mark.parametrize("hinted", (True, False), ids=("hinted", "unhinted"))
@@ -73,6 +80,25 @@ def test_android_applies_the_weight_axis(style, waterfall):
 def test_android_hinting_is_active(style, waterfall):
     hinted, plain = (waterfall(style.ttf, 12, h) for h in (True, False))
     assert pixel_change(hinted, plain) > 0.01
+
+
+def stem_ink(image, px, lines) -> list[float]:
+    """Width of the ink in pixels in each line, at a height that has only vertical stems."""
+    ink = (255 - np.asarray(image, dtype=float)) / 255
+    rows = [round(px * 2 * i + px * 1.4) for i in range(lines)]
+    low, high = round(px * 0.17), round(px * 0.26)
+    return [float(ink[y - high : y - low].sum(axis=1).mean()) for y in rows]
+
+
+@pytest.mark.parametrize(("px", "wght"), ((28, 400), (12, 700), (16, 400)))
+def test_android_hinting_keeps_stem_widths(style, device, px, wght):
+    """Regression: x hints rounded each stem to full pixels, for example H 3 px and l 2 px."""
+    lines = [(wght, text) for text in STEMS]
+    hinted, plain = (
+        stem_ink(device.render(style.ttf, lines, px, h), px, len(lines)) for h in (True, False)
+    )
+    changes = {t: round(a - b, 2) for t, a, b in zip(STEMS, hinted, plain, strict=True)}
+    assert all(abs(c) <= STEM_TOLERANCE for c in changes.values()), changes
 
 
 @pytest.mark.skipif(not (UPRIGHT.ttf.exists() and ITALIC.ttf.exists()), reason="not built")

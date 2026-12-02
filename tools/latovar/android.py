@@ -249,6 +249,18 @@ def wait_for_boot(device: Device, proc: subprocess.Popen, timeout: float = 240) 
     raise AndroidError(f"the emulator did not start in {timeout:.0f} s")
 
 
+def install(device: Device, apk: Path, attempts: int = 10, pause: float = 2) -> None:
+    """Install the APK. adb can be offline for a short time after the boot."""
+    for attempt in range(1, attempts + 1):
+        try:
+            device.adb("install", "-r", apk)
+            return
+        except AndroidError as error:
+            if "device offline" not in str(error) or attempt == attempts:
+                raise
+        time.sleep(pause)
+
+
 def stop(device: Device, proc: subprocess.Popen) -> None:
     try:
         if proc.poll() is None:
@@ -275,7 +287,7 @@ def emulator(sdk: Sdk):
         device = Device(sdk, f"emulator-{port}")
         try:
             wait_for_boot(device, proc)
-            device.adb("install", "-r", apk)
+            install(device, apk)
             yield device
         finally:
             stop(device, proc)
