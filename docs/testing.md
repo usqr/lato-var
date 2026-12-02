@@ -57,15 +57,17 @@ prove that the two versions have the same outlines.
 
 `tests/test_android_visual.py` starts a headless emulator with a temporary
 AVD, and it installs a small probe APK (`tests/android/`). The tests take
-about 1 minute. They do not use or change the AVDs of the user. They skip if
+about 1.5 minutes. They do not use or change the AVDs of the user. They skip if
 a part is missing. The necessary parts are:
 
+- macOS on Apple silicon (there is no test on another host)
 - a JDK, 17 or later (`JAVA_HOME`, or the macOS selection)
 - Android SDK build-tools, platform-tools, the emulator and platform 35
 - the system image `android-35/google_apis_playstore/arm64-v8a`
 
 The API level is fixed, because another Android version can render other
-pixels. The probe draws with `Canvas` and `Paint`. A `TextView` or Chrome
+pixels. A revision of the system image can also change pixels. The images must
+be identical to the approved images. The probe draws with `Canvas` and `Paint`. A `TextView` or Chrome
 can render differently. The tests do not compare WOFF2 files.
 
 A missing baseline skips the test and does not write an image, because a

@@ -54,7 +54,7 @@ uv run pytest
 ```
 
 The full build takes about 1.5 minutes. The tests take about 3 minutes, plus
-about 1 minute for the Android tests if the Android SDK is installed.
+about 1.5 minutes for the Android tests if the Android SDK is installed.
 
 ## Steps
 

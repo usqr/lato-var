@@ -1,6 +1,7 @@
 """Visual tests in the Android text stack. They need the local Android SDK and a JDK.
 
-A missing baseline skips the test: a person must examine the images in
+The images must be identical, because the renders are repeatable and the image is
+fixed. A missing baseline skips the test: a person must examine the images in
 build/LatoVar/proof/android, and then approve them:
     LATOVAR_UPDATE_BASELINE=1 uv run pytest tests/test_android_visual.py
 """
@@ -58,11 +59,11 @@ def test_android_matches_baseline(style, waterfall, px, hinted):
     if not target.exists():
         pytest.skip(f"no approved baseline, see {proof}")
     approved = Image.open(target).convert("L")
-    change = pixel_change(image, approved)
-    if change > SNAPSHOT_TOLERANCE:
+    same = image.size == approved.size and image.tobytes() == approved.tobytes()
+    if not same:
         (DIFF_DIR / "android").mkdir(parents=True, exist_ok=True)
         ImageChops.difference(image, approved).save(DIFF_DIR / "android" / name)
-    assert change <= SNAPSHOT_TOLERANCE, f"{change:.4%} of pixels changed, see {DIFF_DIR}"
+    assert same, f"{pixel_change(image, approved):.4%} of pixels changed, see {DIFF_DIR}"
 
 
 def test_android_render_is_repeatable(style, waterfall):

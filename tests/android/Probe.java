@@ -60,7 +60,9 @@ public class Probe extends Instrumentation {
       canvas.drawText(line[1], px * 0.3f, px * 2 * i + px * 1.4f, paint);
     }
     try (OutputStream out = new FileOutputStream(new File(dir, "out.png"))) {
-      bitmap.compress(Bitmap.CompressFormat.PNG, 100, out);
+      if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)) {
+        throw new IOException("Android could not write the PNG");
+      }
     }
   }
 

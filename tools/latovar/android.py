@@ -34,12 +34,18 @@ DEVICE_DIR = "/data/local/tmp"
 PORTS = range(5554, 5586, 2)  # console ports that adb accepts
 AVD_NAME = "latovar"
 ADB_PORT = "5137"  # private adb server: another adb version cannot stop it
-LOST = ("offline", "not found", "authorizing", "closed", "Connection reset")
+LOST = re.compile(
+    r"device offline|device '[^']*' not found|still authorizing|error: closed|Connection reset"
+)
 ATTEMPTS, PAUSE = 15, 2  # limit of the retries after a lost connection
 
 
 class AndroidError(RuntimeError):
-    pass
+    """ "output" is the text of the failed command, without its arguments."""
+
+    def __init__(self, message: str, output: str = ""):
+        super().__init__(message)
+        self.output = output
 
 
 def sdk_root() -> Path:
@@ -104,14 +110,16 @@ class Sdk:
         paths = [*tools, self.jar, self.adb, self.emulator, system]
         lost = [str(p) for p in paths if not p.exists()]
         if jdk_version(self.jdk) < MIN_JDK:
-            lost.append(f"JDK {MIN_JDK} or later")
+            lost.append(f"JDK {MIN_JDK} or later (found: {self.jdk})")
         return lost
 
     def env(self) -> dict[str, str]:
         jdk = str(self.jdk)
         root = str(self.root)
         path = f"{jdk}/bin:{os.environ.get('PATH', '')}"
-        return os.environ | {
+        # ADB_SERVER_SOCKET has priority over the port.
+        env = {k: v for k, v in os.environ.items() if k != "ADB_SERVER_SOCKET"}
+        return env | {
             "JAVA_HOME": jdk,
             "PATH": path,
             "ANDROID_ADB_SERVER_PORT": ADB_PORT,
@@ -129,7 +137,7 @@ class Sdk:
             raise AndroidError(f"{args[0]} did not finish in {timeout:.0f} s") from error
         if result.returncode != 0:
             text = (result.stdout + result.stderr).decode(errors="replace")
-            raise AndroidError(f"{' '.join(args)} failed:\n{text}")
+            raise AndroidError(f"{' '.join(args)} failed:\n{text}", text)
         return result.stdout
 
 
@@ -210,6 +218,11 @@ def check_result(output: str) -> None:
 class Device:
     sdk: Sdk
     serial: str
+    proc: subprocess.Popen | None = None  # the emulator process
+
+    def check_alive(self) -> None:
+        if self.proc and self.proc.poll() is not None:
+            raise AndroidError(f"the emulator stopped, see {WORK / 'emulator.log'}")
 
     def adb(self, *args, timeout: float = 60, attempts: int = ATTEMPTS) -> bytes:
         """Run adb. After a lost connection, try again: all the commands are repeatable."""
@@ -217,22 +230,23 @@ class Device:
             try:
                 return self.sdk.run(self.sdk.adb, "-s", self.serial, *args, timeout=timeout)
             except AndroidError as error:
-                if not any(text in str(error) for text in LOST):
+                if not LOST.search(error.output):
                     raise
+            self.check_alive()
             time.sleep(PAUSE)
         return self.sdk.run(self.sdk.adb, "-s", self.serial, *args, timeout=timeout)
 
     def pull_image(self) -> Image.Image:
         """Get the image. A lost connection can truncate it without an adb error."""
-        for attempt in range(1, ATTEMPTS + 1):
+        png = b""
+        for _ in range(ATTEMPTS):
             png = self.adb("exec-out", "run-as", PACKAGE, "cat", "files/out.png")
             try:
                 return Image.open(io.BytesIO(png)).convert("L")
-            except OSError as error:
-                if attempt == ATTEMPTS:
-                    raise AndroidError("the image is truncated") from error
+            except OSError:
+                self.check_alive()
             time.sleep(PAUSE)
-        raise AndroidError("no image")
+        raise AndroidError(f"not a complete PNG: {len(png)} bytes, {png[:200]!r}")
 
     def booted(self) -> bool:
         try:
@@ -264,25 +278,33 @@ class Device:
         return self.render(font, [(w, SAMPLES[0]) for w, _ in WEIGHTS], px, hinted)
 
 
-def wait_for_boot(device: Device, proc: subprocess.Popen, timeout: float = 240) -> None:
+def wait_for_boot(device: Device, timeout: float = 240) -> None:
     end = time.monotonic() + timeout
     while time.monotonic() < end:
-        if proc.poll() is not None:
-            raise AndroidError(f"the emulator stopped, see {WORK / 'emulator.log'}")
+        device.check_alive()
         if device.booted():
             return
         time.sleep(1)
     raise AndroidError(f"the emulator did not start in {timeout:.0f} s")
 
 
-def stop(device: Device, proc: subprocess.Popen) -> None:
+def stop(proc: subprocess.Popen) -> None:
+    """Stop our process only. "emu kill" could stop another emulator on the same port."""
     try:
-        if proc.poll() is None:
-            device.adb("emu", "kill")
+        proc.terminate()
         proc.wait(timeout=30)
-    except (AndroidError, subprocess.TimeoutExpired):
+    except subprocess.TimeoutExpired:
+        pass
+    finally:  # also after a second Ctrl-C
         proc.kill()
         proc.wait()
+
+
+def stop_adb_server(sdk: Sdk) -> None:
+    try:
+        sdk.run(sdk.adb, "kill-server", timeout=10)
+    except AndroidError:
+        pass  # no server runs
 
 
 @contextmanager
@@ -298,10 +320,13 @@ def emulator(sdk: Sdk):
         env = sdk.env() | {"ANDROID_AVD_HOME": tmp}
         with (WORK / "emulator.log").open("wb") as log:
             proc = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, env=env)
-        device = Device(sdk, f"emulator-{port}")
+        device = Device(sdk, f"emulator-{port}", proc)
         try:
-            wait_for_boot(device, proc)
+            wait_for_boot(device)
             device.adb("install", "-r", apk)
             yield device
         finally:
-            stop(device, proc)
+            try:
+                stop(proc)
+            finally:
+                stop_adb_server(sdk)
