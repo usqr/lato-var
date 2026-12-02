@@ -129,11 +129,49 @@ def test_hinting_present(font):
     assert font["prep"].program.getBytecode().startswith(SMART_DROPOUT)
 
 
+X_MOVES = (
+    "MDAP",
+    "MIAP",
+    "MDRP",
+    "MIRP",
+    "MSIRP",
+    "ALIGN",
+    "IP",
+    "SHP",
+    "SHC",
+    "SHZ",
+    "DELTAP",
+    "ISECT",
+    "SCFS",
+)
+
+
+def has_x_hints(asm) -> bool:
+    """The vectors are x at the start of a program, until the first SVTCA."""
+    if any(line.startswith("SVTCA[1]") for line in asm):
+        return True
+    start = next((i for i, line in enumerate(asm) if line.startswith("SVTCA")), len(asm))
+    return any(line.startswith(X_MOVES) for line in asm[:start])
+
+
+@pytest.mark.parametrize(
+    ("asm", "expected"),
+    (
+        (["SVTCA[0]", "MDAP[1]", "SVTCA[1]"], True),
+        (["MDAP[1]", "SVTCA[0]"], True),
+        (["MDRP[00000]"], True),
+        (["PUSHB[ ]", "0", "CALL[ ]", "SVTCA[0]", "MDAP[1]", "IUP[0]"], False),
+    ),
+)
+def test_has_x_hints(asm, expected):
+    assert has_x_hints(asm) is expected
+
+
 def test_no_x_hints(font):
     """FontLab x hints have no shared stem widths. Android (FreeType v35) obeys them."""
     glyf = font["glyf"]
     programs = {n: getattr(glyf[n], "program", None) for n in font.getGlyphOrder()}
-    bad = [n for n, p in programs.items() if p and any("SVTCA[1]" in x for x in p.getAssembly())]
+    bad = [n for n, p in programs.items() if p and has_x_hints(p.getAssembly())]
     assert not bad, f"{len(bad)} glyphs: {bad[:10]}"
 
 

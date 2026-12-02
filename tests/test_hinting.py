@@ -110,7 +110,15 @@ def test_remove_x_hints_does_not_change_a_glyph_without_x_hints():
     assert hinting.remove_x_hints(bar_font(ROUND_BOTH)) == 0
 
 
-@pytest.mark.parametrize("asm", (["SPVTCA[1]"], ["SVTCA[1]", "PUSHB[ ]", "1", "0", "SPVTL[0]"]))
+@pytest.mark.parametrize(
+    "asm",
+    (
+        ["SPVTCA[1]"],
+        ["SFVTCA[1]"],
+        ["SVTCA[1]", "PUSHB[ ]", "1", "0", "SPVTL[0]"],
+        ["SVTCA[1]", "PUSHB[ ]", "1", "0", "SDPVTL[0]"],
+    ),
+)
 def test_remove_x_hints_rejects_other_vector_instructions(asm):
     """The rule knows only SVTCA. With other vectors it could remove y hints."""
     with pytest.raises(ValueError, match="vector"):
