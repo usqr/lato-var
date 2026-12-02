@@ -1,7 +1,7 @@
 """Turn the hinted FontLab VF into the LatoVar release fonts.
 
-The step keeps outlines, OpenType Layout and the FontLab hinting. It adds
-minimum-distance links to the hinting (see hinting.py). It writes names for
+The step keeps outlines, OpenType Layout and the FontLab y hinting. It removes
+the x hinting and adds minimum-distance links (see hinting.py). It writes names for
 the family of the style, a STAT table that links upright and italic, the
 OS/2 and head style bits, and a WOFF2 copy.
 """
@@ -146,6 +146,7 @@ def move_default(font: TTFont, weight: int | None) -> TTFont:
 
 def finalize(source: Path, style: Style) -> TTFont:
     font = TTFont(source)
+    print(f"{style.id}: removed x hints from {hinting.remove_x_hints(font)} glyphs")
     links = hinting.add_min_links(font)  # with the FontLab default: the Hairline geometry
     print(f"{style.id}: {links} minimum-distance links")
     font = move_default(font, style.default_weight)
