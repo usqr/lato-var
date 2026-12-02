@@ -129,6 +129,14 @@ def test_hinting_present(font):
     assert font["prep"].program.getBytecode().startswith(SMART_DROPOUT)
 
 
+def test_no_x_hints(font):
+    """FontLab x hints have no shared stem widths. Android (FreeType v35) obeys them."""
+    glyf = font["glyf"]
+    programs = {n: getattr(glyf[n], "program", None) for n in font.getGlyphOrder()}
+    bad = [n for n, p in programs.items() if p and any("SVTCA[1]" in x for x in p.getAssembly())]
+    assert not bad, f"{len(bad)} glyphs: {bad[:10]}"
+
+
 @pytest.mark.parametrize("ext", ["ttf", "woff2"])
 def test_ots_sanitizer_accepts_font(style, ext):
     """Chrome and Firefox reject fonts that OTS rejects."""

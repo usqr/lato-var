@@ -36,6 +36,7 @@ how probable is it for this pipeline?" The pipeline has these specific risks:
 | Interpolation | The ink area of every glyph grows with the weight (17 steps) | Glitches between the named instances |
 | Shaping (HarfBuzz) | No `.notdef` in Latin, Polish, Vietnamese, Cyrillic, Greek samples; `liga`, `kern`, mark and mkmk position, Serbian `locl`, `frac`, `sups`, `sinf`, `onum`, `case`, `ordn`, `tnum`, `ss01`–`ss07` | Broken OpenType features |
 | Hinting | `fpgm`, `prep`, `cvt`, `gasp`, smart dropout control, most glyphs instructed | Missing or partial hinting |
+| Hinting | No glyph program has x hints (`SVTCA[1]`) | Uneven stems on Android |
 | Hinting (FreeType) | For each mapped glyph at 9–20 px: hinted ink stays within one pixel of the outline, no part of the glyph is lost, no glyph vanishes; FreeType must change most bitmaps; a negative control must fail | Hinting that damages glyphs |
 | Visual parity | The FontLab VF and the fontc build render the same pixels (unhinted) | Outline differences that the bounds test does not see |
 | Visual regression | Waterfall, hinted 12 px waterfall and samples equal the approved baseline images | Unwanted changes between builds |
@@ -103,6 +104,11 @@ Fixed in the pipeline (see [LatoVar.md](LatoVar.md)):
 - Thin horizontal strokes and dots that disappear at small sizes: the
   minimum-distance links in `hinting.py`.
 - The default instance: the full version has Regular as the default.
+
+Fixed on 2026-12-02:
+
+- Uneven stems on Android. The FreeType v40 tests did not show this fault,
+  because v40 ignores almost all x movement.
 
 Known issues (not fixed, because they are design data or tool limits):
 
