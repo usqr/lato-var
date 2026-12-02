@@ -63,7 +63,7 @@ def test_android_matches_baseline(style, waterfall, px, hinted):
     if not same:
         (DIFF_DIR / "android").mkdir(parents=True, exist_ok=True)
         ImageChops.difference(image, approved).save(DIFF_DIR / "android" / name)
-    assert same, f"{pixel_change(image, approved):.4%} of pixels changed, see {DIFF_DIR}"
+    assert same, f"the image is not identical to {target}, see {DIFF_DIR}"
 
 
 def test_android_render_is_repeatable(style, waterfall):

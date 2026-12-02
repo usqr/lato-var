@@ -35,7 +35,9 @@ PORTS = range(5554, 5586, 2)  # console ports that adb accepts
 AVD_NAME = "latovar"
 ADB_PORT = "5137"  # private adb server: another adb version cannot stop it
 LOST = re.compile(
-    r"device offline|device '[^']*' not found|still authorizing|error: closed|Connection reset"
+    r"device offline|device '[^']*' not found|still (authorizing|connecting)"
+    r"|(error|failed): closed|protocol fault|Connection reset",
+    re.IGNORECASE,
 )
 ATTEMPTS, PAUSE = 15, 2  # limit of the retries after a lost connection
 

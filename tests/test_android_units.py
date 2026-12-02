@@ -2,6 +2,8 @@
 
 import base64
 import io
+import re
+import signal
 import subprocess
 import sys
 
@@ -98,8 +100,9 @@ def test_an_old_jdk_is_a_missing_part(sdk):
 
 
 def test_run_reports_the_output_of_a_failed_command(sdk):
-    with pytest.raises(AndroidError, match="bad font"):
+    with pytest.raises(AndroidError, match="bad font") as caught:
         sdk.run(sys.executable, "-c", "import sys; sys.exit('bad font')")
+    assert caught.value.output.strip() == "bad font"  # adb() searches this text
 
 
 def test_run_reports_a_timeout(sdk):
@@ -156,6 +159,10 @@ def test_wait_for_boot_reports_a_timeout(sdk, monkeypatch):
         ("error: device 'emulator-0' not found", 3),
         ("error: device still authorizing", 3),
         ("error: closed", 3),
+        ("adb: error: connect failed: closed", 3),
+        ("adb: failed to run abb_exec. Error: closed", 3),
+        ("adb: error: connect failed: device still connecting", 3),
+        ("error: protocol fault (couldn't read status): Undefined error: 0", 3),
         ("Connection reset by peer", 3),
         ("INSTALL_FAILED", 1),
         ("/system/bin/sh: am: not found", 1),
@@ -171,7 +178,7 @@ def test_adb_tries_again_only_after_a_lost_connection(sdk, monkeypatch, error, c
 
     monkeypatch.setattr(Sdk, "run", run)
     monkeypatch.setattr(android, "PAUSE", 0)
-    with pytest.raises(AndroidError, match=error):
+    with pytest.raises(AndroidError, match=re.escape(error)):
         Device(sdk, "emulator-0").adb("push", attempts=3)
     assert len(seen) == calls
 
@@ -201,26 +208,41 @@ def test_adb_does_not_try_again_after_the_emulator_stops(sdk, monkeypatch):
 
 def test_stop_ends_the_process_after_an_interrupt(monkeypatch):
     """A second Ctrl-C must not leave the emulator."""
-    proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(600)"])
     wait = proc.wait
 
     def interrupted(timeout=None):
         if timeout:
             raise KeyboardInterrupt
-        return wait()
+        return wait(timeout=10)
 
     monkeypatch.setattr(proc, "terminate", lambda: None)
     monkeypatch.setattr(proc, "wait", interrupted)
     with pytest.raises(KeyboardInterrupt):
         android.stop(proc)
-    assert proc.poll() is not None
+    assert proc.returncode == -signal.SIGKILL
+
+
+def test_stop_lets_the_emulator_end_by_itself():
+    proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(600)"])
+    android.stop(proc)
+    assert proc.returncode == -signal.SIGTERM
+
+
+def test_stop_kills_a_process_that_does_not_end(monkeypatch):
+    proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(600)"])
+    wait = proc.wait
+    monkeypatch.setattr(proc, "terminate", lambda: None)
+    monkeypatch.setattr(proc, "wait", lambda timeout=None: wait(0.1 if timeout else 10))
+    android.stop(proc)
+    assert proc.returncode == -signal.SIGKILL
 
 
 def test_stop_accepts_an_ended_process():
     android.stop(ended_process())
 
 
-@pytest.mark.parametrize("failure", ("boot", "install"))
+@pytest.mark.parametrize("failure", ("boot", "install", "stop"))
 def test_emulator_cleans_up_after_a_failure(sdk, monkeypatch, tmp_path, failure):
     calls = []
 
@@ -231,9 +253,20 @@ def test_emulator_cleans_up_after_a_failure(sdk, monkeypatch, tmp_path, failure)
     monkeypatch.setattr(android, "build_apk", lambda sdk: tmp_path / "probe.apk")
     monkeypatch.setattr(android, "free_port", lambda: 5584)
     monkeypatch.setattr(android.subprocess, "Popen", lambda *args, **kwargs: "process")
-    monkeypatch.setattr(android, "wait_for_boot", fail if failure == "boot" else lambda d: None)
-    monkeypatch.setattr(Device, "adb", fail)
-    monkeypatch.setattr(android, "stop", lambda proc: calls.append(proc))
+
+    def wait_for_boot(device):
+        assert device.proc == "process"
+        if failure == "boot":
+            fail()
+
+    def stop(proc):
+        calls.append(proc)
+        if failure == "stop":
+            fail()
+
+    monkeypatch.setattr(android, "wait_for_boot", wait_for_boot)
+    monkeypatch.setattr(Device, "adb", fail if failure == "install" else lambda *args: b"")
+    monkeypatch.setattr(android, "stop", stop)
     monkeypatch.setattr(android, "stop_adb_server", lambda sdk: calls.append("server"))
     with pytest.raises(AndroidError, match="failed"), android.emulator(sdk):
         pass
@@ -242,6 +275,7 @@ def test_emulator_cleans_up_after_a_failure(sdk, monkeypatch, tmp_path, failure)
 
 def test_stop_adb_server_accepts_no_server(sdk, monkeypatch):
     def run(self, *args, **kwargs):
+        assert args == (sdk.adb, "kill-server")
         raise AndroidError("cannot connect to daemon")
 
     monkeypatch.setattr(Sdk, "run", run)
@@ -253,6 +287,12 @@ def test_pull_image_reports_data_that_is_not_a_png(sdk, monkeypatch):
     monkeypatch.setattr(android, "PAUSE", 0)
     with pytest.raises(AndroidError, match="unknown package"):
         Device(sdk, "emulator-0").pull_image()
+
+
+def test_pull_image_stops_after_the_emulator_stops(sdk, monkeypatch):
+    monkeypatch.setattr(Device, "adb", lambda self, *args: b"")
+    with pytest.raises(AndroidError, match="emulator stopped"):
+        Device(sdk, "emulator-0", ended_process()).pull_image()
 
 
 def test_all_baselines_exist():

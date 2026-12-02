@@ -66,8 +66,11 @@ a part is missing. The necessary parts are:
 - the system image `android-35/google_apis_playstore/arm64-v8a`
 
 The API level is fixed, because another Android version can render other
-pixels. A revision of the system image can also change pixels. The images must
-be identical to the approved images. The probe draws with `Canvas` and `Paint`. A `TextView` or Chrome
+pixels. A revision of the system image or of the emulator can also change
+pixels. The images must be identical to the approved images. Do only one run
+at a time, because the runs share an adb server and a build folder.
+
+The probe draws with `Canvas` and `Paint`. A `TextView` or Chrome
 can render differently. The tests do not compare WOFF2 files.
 
 A missing baseline skips the test and does not write an image, because a
