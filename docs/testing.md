@@ -84,7 +84,9 @@ DirectWrite. It needs only the C# compiler that is part of Windows:
 2. Compile: `C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /codepage:65001 /platform:x64 /r:System.Drawing.dll render.cs`
 3. Run `render.exe OUTPUT_DIR` and look at the PNG files.
 
-The text uses nominal advances, without kerning and ligatures.
+The run stops if Windows substitutes a face or (for LatoVar) a weight. The
+text uses nominal advances, without kerning and ligatures. The FreeType and
+ink numbers below come from a separate script that is not in the repository.
 
 Results for v0.1.0 on Windows 11 25H2 (2026-12-02):
 
