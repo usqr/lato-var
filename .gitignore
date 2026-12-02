@@ -140,6 +140,7 @@ venv.bak/
 
 *.vfc
 # LatoVar pipeline output
-build/LatoVar/
+build/LatoVar/*
+!build/LatoVar/fonts/
 tests/visual/diff/
 .playwright-mcp/

@@ -16,10 +16,10 @@ are about 19% smaller.
 
 | File | TTF | WOFF2 |
 |---|---|---|
-| `LatoVar[wght]` | 1,147,728 B | 422,240 B |
-| `LatoVar-Italic[wght]` | 1,195,212 B | 459,836 B |
-| `LatoVarLite[wght]` | 1,022,480 B | 340,236 B |
-| `LatoVarLite-Italic[wght]` | 1,064,380 B | 371,596 B |
+| `LatoVar[wght]` | 1,147,728 B | 422,600 B |
+| `LatoVar-Italic[wght]` | 1,195,212 B | 460,064 B |
+| `LatoVarLite[wght]` | 1,022,480 B | 340,736 B |
+| `LatoVarLite-Italic[wght]` | 1,064,380 B | 371,256 B |
 
 The WOFF2 of the full version is 24% (upright and italic) larger than the Lite version.
 
