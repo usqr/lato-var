@@ -111,6 +111,7 @@ Hinting failures of the upright font at 9, 12 and 16 px (all mapped glyphs):
 | `tools/latovar/fl9_export.vfpy` | Script that FontLab 9 runs |
 | `tools/latovar/fl9_run.py` | Starts FontLab 9, prepares the VFJ copies |
 | `tools/latovar/design_fixes.py` | Fixes for the design data in the VFJ copies |
+| `tools/windows/render.cs` | Renderer for the manual Windows test (GDI and DirectWrite) |
 | `tools/latovar/hinting.py` | Minimum-distance links for the TrueType hinting |
 | `tools/latovar/preflight.py` | Makes the UFO masters compatible for fontc |
 | `tools/latovar/reference.py` | fontc reference build |
