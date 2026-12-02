@@ -1,7 +1,7 @@
 """Changes to the FontLab 9 TrueType hinting: no x hints, and minimum-distance links.
 
 The x hints: FontLab rounds each vertical stem to full pixels, without shared
-stem widths (one cvt value, no MIRP). Android (FreeType interpreter v35) obeys
+stem widths (the glyph programs use no cvt values). Android (FreeType interpreter v35) obeys
 these hints, so the stems of one line get different widths: at 28 px and wght
 400, H gets 3 px and l gets 2 px. remove_x_hints() removes them and keeps the
 y hints. FreeType v40 ignores almost all x movement.

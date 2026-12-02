@@ -115,7 +115,7 @@ Known issues (not fixed, because they are design data or tool limits):
 - Hinting at wght 100–300: the min-distance links keep the horizontal
   strokes and the dots. The diagonal hairlines (`/`, `\`, `2`, `Σ`) and small
   marks (`΄`, U+200C–U+200F) still lose ink at 9–20 px, because FontLab 9
-  does not hint them and FreeType v40 ignores x hints. The light weights get
+  does not hint them in y and the fonts have no x hints. The light weights get
   the reduced check (no ink off the outline, no glyph that disappears).
 - The full version moves the default to 400 with the fontTools instancer.
   The instancer rounds the deltas again, so between masters an advance can

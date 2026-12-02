@@ -84,15 +84,25 @@ FontLab once, close the dialog, quit FontLab, and run the step again.
 
 ## No x hints
 
-FontLab rounds each vertical stem to full pixels. The font has no shared stem
-widths (one `cvt` value, no `cvar`, no `MIRP`). Android uses the FreeType
+FontLab rounds each vertical stem to full pixels. The stems share no widths:
+the glyph programs use no `cvt` values (no `MIRP`). Android uses the FreeType
 interpreter v35, which obeys these hints. Thus one line of text got uneven
 stems: at 28 px and wght 400, `H` got 3 px and `l` got 2 px.
 `hinting.remove_x_hints()` removes the x hints and keeps the y hints. macOS
 CoreText gives identical pixels before and after this change.
 
-The effect on Android: vertical Hairline strokes are paler, because the x hints
-gave them a minimum width of one pixel. We did not do a test on Windows.
+The effect on Android: thin vertical strokes of the upright fonts are paler,
+because the x hints gave them a minimum width of one pixel. The highest
+coverage in the stem of the upright `l` (FreeType v35, maximum 255) was 255 in
+each of these cases before the change, and is now:
+
+| wght | 12 px | 16 px | 28 px |
+|---|---|---|---|
+| 100 | 35 | 51 | 63 |
+| 200 | 79 | 107 | 99 |
+| 300 | 143 | 155 | 195 |
+
+We did not do a test on Windows.
 
 ## Hinting at small sizes
 
