@@ -38,7 +38,7 @@ static class P {
   static readonly int[] Sizes = { 9, 10, 11, 12, 13, 14 };
   static readonly string[] WN = { "Hairline", "Thin", "Light", "", "Medium", "Semibold", "Bold", "Heavy", "Black" };
   const string T = "Hamburgefonstiv 0123456789 AVATAR Toyota Zażółć gęślą Съешь";
-  const int W = 560, LH = 20, X = 110; static int H = Sizes.Length * 9 * LH + Sizes.Length * 6;
+  const int W = 640, LH = 20, X = 110; static int H = Sizes.Length * 9 * LH + Sizes.Length * 6;
   static int Y(int s, int w) { return (s * 9 + w) * LH + s * 6 + 15; }
   static string outDir;
   static LOGFONT LF(string f, int px, int w, bool it, byte q) { var l = new LOGFONT(); l.H = -px; l.Weight = w; l.Italic = (byte)(it ? 1 : 0); l.Quality = q; l.Charset = 1; l.Face = f; return l; }
@@ -52,18 +52,22 @@ static class P {
         // GDI shows one family for each weight that is not Regular or Bold.
         if (w != 3 && w != 6 && Families.Contains(fam + " " + WN[w])) l.Face = fam + " " + WN[w];
         IntPtr f = CreateFontIndirect(ref l), o = SelectObject(dc, f);
-        if (s == 0 && q == 5) { var sb = new StringBuilder(64); GetTextFace(dc, 64, sb); Console.WriteLine("GDI {0} {1} {2}: asked '{3}' got '{4}'", fam, it ? "Italic" : "Upright", (w + 1) * 100, l.Face, sb); }
+        if (s == 0 && q == 5) { var sb = new StringBuilder(64); GetTextFace(dc, 64, sb); Check(sb.ToString() == l.Face, "GDI substituted " + l.Face + " with " + sb); Console.WriteLine("GDI {0} {1} {2}: asked '{3}' got '{4}'", fam, it ? "Italic" : "Upright", (w + 1) * 100, l.Face, sb); }
         TextOut(dc, X, Y(s, w), T, T.Length); SelectObject(dc, o); DeleteObject(f);
       }
       GdiFlush(); SelectObject(dc, oldb); using (var r = Image.FromHbitmap(hb)) r.Save(Path.Combine(outDir, Name(fam, it, mode))); DeleteObject(hb);
     } }
+  // Stops the run: a substituted font makes the images useless.
+  static void Check(bool ok, string message) { if (!ok) throw new Exception(message); }
   static string Name(string fam, bool it, string mode) { return fam.Replace(" ", "") + (it ? "-Italic-" : "-Upright-") + mode + ".png"; }
   static IntPtr fac, coll, interop;
   static void DwInit() { var g = new Guid("b859ee5a-d838-4b5b-a2e8-1adc7d93db48"); Ok(DWriteCreateFactory(0, ref g, out fac)); Ok(V<D1b>(fac, 3)(fac, out coll, 1)); Ok(V<D1>(fac, 17)(fac, out interop)); }
   static IntPtr DwFace(string fam, int w, bool it, bool log) {
     uint i; int e; Ok(V<DFind>(coll, 5)(coll, fam, out i, out e)); if (e == 0) throw new Exception("DWrite: no family " + fam);
     IntPtr f, font, face; Ok(V<DIdx>(coll, 4)(coll, i, out f)); Ok(V<DMatch>(f, 7)(f, w, 5, it ? 2 : 0, out font));
-    if (log) Console.WriteLine("DW {0} {1}: asked {2} got {3} style {4} sim {5}", fam, it ? "Italic" : "Upright", w, V<DGet>(font, 4)(font), V<DGet>(font, 6)(font), V<DGet>(font, 10)(font));
+    int got = V<DGet>(font, 4)(font), style = V<DGet>(font, 6)(font), sim = V<DGet>(font, 10)(font);
+    Check(!fam.StartsWith("LatoVar") || (got == w && style == (it ? 2 : 0) && sim == 0), "DirectWrite: wrong face for " + fam + " " + w);
+    if (log) Console.WriteLine("DW {0} {1}: asked {2} got {3} style {4} sim {5}", fam, it ? "Italic" : "Upright", w, got, style, sim);
     Ok(V<D1>(font, 13)(font, out face)); return face; }
   static void Dw(string fam, bool it, string mode, int rm, float ct, int mm) {
     IntPtr rt, rp; using (var b = new Bitmap(W, H, PixelFormat.Format32bppRgb)) using (var g = Graphics.FromImage(b)) {
