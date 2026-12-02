@@ -1,10 +1,12 @@
 """Unit tests for android.py. No Android SDK, emulator or LatoVar build necessary."""
 
 import base64
+import io
 import subprocess
 import sys
 
 import pytest
+from PIL import Image
 
 import android
 from android import AndroidError, Device, Sdk
@@ -131,24 +133,32 @@ def test_wait_for_boot_stops_when_the_emulator_stops(sdk):
         android.wait_for_boot(Device(sdk, "emulator-0"), proc)
 
 
-@pytest.mark.parametrize(
-    ("errors", "calls"),
-    ((["device offline"], 2), (["device offline"] * 3, 3), (["INSTALL_FAILED"], 1)),
-)
-def test_install_tries_again_only_when_the_device_is_offline(sdk, monkeypatch, errors, calls):
-    """Regression: adb was offline after the boot, and all the Android tests stopped."""
-    seen, left = [], list(errors)
+@pytest.mark.parametrize(("error", "calls"), (("device offline", 3), ("INSTALL_FAILED", 1)))
+def test_adb_tries_again_only_after_a_lost_connection(sdk, monkeypatch, error, calls):
+    """Regression: adb lost the emulator, and the Android tests failed."""
+    seen = []
 
-    def adb(self, *args, **kwargs):
+    def run(self, *args, **kwargs):
         seen.append(args)
-        if left:
-            raise AndroidError(left.pop(0))
+        raise AndroidError(error)
 
-    monkeypatch.setattr(Device, "adb", adb)
-    device = Device(sdk, "emulator-0")
-    if len(errors) == 1 and errors[0] == "device offline":
-        android.install(device, "probe.apk", attempts=3, pause=0)
-    else:
-        with pytest.raises(AndroidError):
-            android.install(device, "probe.apk", attempts=3, pause=0)
+    monkeypatch.setattr(Sdk, "run", run)
+    monkeypatch.setattr(android, "PAUSE", 0)
+    with pytest.raises(AndroidError, match=error):
+        Device(sdk, "emulator-0").adb("push", attempts=3)
     assert len(seen) == calls
+
+
+def test_pull_image_gets_a_truncated_image_again(sdk, monkeypatch):
+    buffer = io.BytesIO()
+    Image.effect_noise((50, 50), 90).save(buffer, "PNG")
+    png = buffer.getvalue()
+    answers = [png[:500], png]
+    monkeypatch.setattr(Device, "adb", lambda self, *args: answers.pop(0))
+    monkeypatch.setattr(android, "PAUSE", 0)
+    assert Device(sdk, "emulator-0").pull_image().size == (50, 50)
+    assert answers == []
+
+
+def test_env_uses_the_private_adb_server(sdk):
+    assert sdk.env()["ANDROID_ADB_SERVER_PORT"] == android.ADB_PORT

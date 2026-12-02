@@ -33,6 +33,9 @@ PACKAGE = "latovar.probe"
 DEVICE_DIR = "/data/local/tmp"
 PORTS = range(5554, 5586, 2)  # console ports that adb accepts
 AVD_NAME = "latovar"
+ADB_PORT = "5137"  # private adb server: another adb version cannot stop it
+LOST = ("offline", "not found", "authorizing", "closed", "Connection reset")
+ATTEMPTS, PAUSE = 15, 2  # limit of the retries after a lost connection
 
 
 class AndroidError(RuntimeError):
@@ -111,6 +114,7 @@ class Sdk:
         return os.environ | {
             "JAVA_HOME": jdk,
             "PATH": path,
+            "ANDROID_ADB_SERVER_PORT": ADB_PORT,
             "ANDROID_HOME": root,
             "ANDROID_SDK_ROOT": root,
         }
@@ -207,12 +211,35 @@ class Device:
     sdk: Sdk
     serial: str
 
-    def adb(self, *args, timeout: float = 60) -> bytes:
+    def adb(self, *args, timeout: float = 60, attempts: int = ATTEMPTS) -> bytes:
+        """Run adb. After a lost connection, try again: all the commands are repeatable."""
+        for _ in range(attempts - 1):
+            try:
+                return self.sdk.run(self.sdk.adb, "-s", self.serial, *args, timeout=timeout)
+            except AndroidError as error:
+                if not any(text in str(error) for text in LOST):
+                    raise
+            time.sleep(PAUSE)
         return self.sdk.run(self.sdk.adb, "-s", self.serial, *args, timeout=timeout)
+
+    def pull_image(self) -> Image.Image:
+        """Get the image. A lost connection can truncate it without an adb error."""
+        for attempt in range(1, ATTEMPTS + 1):
+            png = self.adb("exec-out", "run-as", PACKAGE, "cat", "files/out.png")
+            try:
+                return Image.open(io.BytesIO(png)).convert("L")
+            except OSError as error:
+                if attempt == ATTEMPTS:
+                    raise AndroidError("the image is truncated") from error
+            time.sleep(PAUSE)
+        raise AndroidError("no image")
 
     def booted(self) -> bool:
         try:
-            return self.adb("shell", "getprop", "sys.boot_completed", timeout=10).strip() == b"1"
+            return (
+                self.adb("shell", "getprop", "sys.boot_completed", timeout=10, attempts=1).strip()
+                == b"1"
+            )
         except AndroidError:
             return False
 
@@ -231,8 +258,7 @@ class Device:
         extras = [part for key, value in args.items() for part in ("-e", key, value)]
         output = self.adb("shell", "am", "instrument", "-w", *extras, f"{PACKAGE}/.Probe")
         check_result(output.decode(errors="replace"))
-        png = self.adb("exec-out", "run-as", PACKAGE, "cat", "files/out.png")
-        return Image.open(io.BytesIO(png)).convert("L")
+        return self.pull_image()
 
     def waterfall(self, font: Path, px: int, hinted: bool) -> Image.Image:
         return self.render(font, [(w, SAMPLES[0]) for w, _ in WEIGHTS], px, hinted)
@@ -247,18 +273,6 @@ def wait_for_boot(device: Device, proc: subprocess.Popen, timeout: float = 240) 
             return
         time.sleep(1)
     raise AndroidError(f"the emulator did not start in {timeout:.0f} s")
-
-
-def install(device: Device, apk: Path, attempts: int = 10, pause: float = 2) -> None:
-    """Install the APK. adb can be offline for a short time after the boot."""
-    for attempt in range(1, attempts + 1):
-        try:
-            device.adb("install", "-r", apk)
-            return
-        except AndroidError as error:
-            if "device offline" not in str(error) or attempt == attempts:
-                raise
-        time.sleep(pause)
 
 
 def stop(device: Device, proc: subprocess.Popen) -> None:
@@ -287,7 +301,7 @@ def emulator(sdk: Sdk):
         device = Device(sdk, f"emulator-{port}")
         try:
             wait_for_boot(device, proc)
-            install(device, apk)
+            device.adb("install", "-r", apk)
             yield device
         finally:
             stop(device, proc)
