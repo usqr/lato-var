@@ -1,3 +1,5 @@
+// TODO(review): needs a human review: dense code, no automatic test,
+// DirectWrite objects are not released, the GDI check compares only the family name.
 // Usage: render.exe OUTPUT_DIR
 // Renders LatoVar and Arial (the control) text with GDI and DirectWrite, and writes PNG files.
 using System; using System.Collections.Generic; using System.Drawing; using System.Drawing.Imaging;
