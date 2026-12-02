@@ -39,17 +39,43 @@ how probable is it for this pipeline?" The pipeline has these specific risks:
 | Hinting (FreeType) | For each mapped glyph at 9–20 px: hinted ink stays within one pixel of the outline, no part of the glyph is lost, no glyph vanishes; FreeType must change most bitmaps; a negative control must fail | Hinting that damages glyphs |
 | Visual parity | The FontLab VF and the fontc build render the same pixels (unhinted) | Outline differences that the bounds test does not see |
 | Visual regression | Waterfall, hinted 12 px waterfall and samples equal the approved baseline images | Unwanted changes between builds |
+| Android (optional) | The Android text stack draws the waterfall at 12, 16 and 28 px, with and without hinting, equal to the approved images; two renders are identical; the ink grows with the weight; hinting is active; a negative control must fail | Rendering faults that the FreeType mode of the other tests does not show |
 | Release QA | FontBakery `universal` profile on the two fonts together; a FAIL is permitted only with a written reason | Known industry checks |
 | Known source bugs | Each known bug is still present (`test_known_issues.py`) | A fixed bug that stays on the ignore list |
 
 Unit tests (`test_pipeline_units.py`, `test_pipeline_io.py`,
-`test_design_fixes.py`, `test_hinting.py`) test each pipeline function with
+`test_design_fixes.py`, `test_hinting.py`, `test_android_units.py`) test each pipeline function with
 small synthetic fonts and VFJ data. They do not need FontLab.
 
 The font tests run for the four fonts: upright and italic of the full
 version (`Upr`, `Ita`) and of the lite version (`UprLite`, `ItaLite`). The
 two versions of a style share one fontc reference, so the parity tests also
 prove that the two versions have the same outlines.
+
+### Android tests
+
+`tests/test_android_visual.py` starts a headless emulator with a temporary
+AVD, and it installs a small probe APK (`tests/android/`). The tests take
+about 1 minute. They do not use or change the AVDs of the user. They skip if
+a part is missing. The necessary parts are:
+
+- a JDK, 17 or later (`JAVA_HOME`, or the macOS selection)
+- Android SDK build-tools, platform-tools, the emulator and platform 35
+- the system image `android-35/google_apis_playstore/arm64-v8a`
+
+The API level is fixed, because another Android version can render other
+pixels. The probe draws with `Canvas` and `Paint`. A `TextView` or Chrome
+can render differently. The tests do not compare WOFF2 files.
+
+A missing baseline skips the test and does not write an image, because a
+person must do a check of the images first. Look at
+`build/LatoVar/proof/android/`, and then approve the images:
+
+```
+LATOVAR_UPDATE_BASELINE=1 uv run pytest tests/test_android_visual.py
+```
+
+To run the suite without the emulator, use `uv run pytest -m "not android"`.
 
 ## Tier 2: manual, for each release
 

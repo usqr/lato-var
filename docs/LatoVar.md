@@ -53,7 +53,8 @@ uv run tools/latovar/pipeline.py all
 uv run pytest
 ```
 
-The full build takes about 1.5 minutes. The tests take about 3 minutes.
+The full build takes about 1.5 minutes. The tests take about 3 minutes, plus
+about 1 minute for the Android tests if the Android SDK is installed.
 
 ## Steps
 
@@ -116,6 +117,7 @@ Hinting failures of the upright font at 9, 12 and 16 px (all mapped glyphs):
 | `tools/latovar/reference.py` | fontc reference build |
 | `tools/latovar/finalize.py` | Names, STAT, default instance, style bits, WOFF2 |
 | `tools/latovar/proof.py`, `specimen.html` | Proofs |
+| `tools/latovar/android.py` | Renders in a temporary Android emulator, for the Android tests |
 | `tests/` | Tests; see `docs/testing.md` |
 | `tests/visual/baseline/` | Approved snapshot images |
 | `build/LatoVar/work/` | Intermediate files |
@@ -127,6 +129,7 @@ Hinting failures of the upright font at 9, 12 and 16 px (all mapped glyphs):
 uv run pytest                      # all tests
 uv run pytest -m "not font"        # unit tests only, no build necessary
 uv run pytest -m "not visual"      # without the raster tests
+uv run pytest -m "not android"     # without the Android emulator
 ```
 
 If an intentional change alters the snapshots, examine the new images and
