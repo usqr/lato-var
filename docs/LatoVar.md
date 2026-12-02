@@ -16,10 +16,10 @@ are about 19% smaller.
 
 | File | TTF | WOFF2 |
 |---|---|---|
-| `LatoVar[wght]` | 1,147,728 B | 422,240 B |
-| `LatoVar-Italic[wght]` | 1,195,212 B | 459,836 B |
-| `LatoVarLite[wght]` | 1,022,480 B | 340,236 B |
-| `LatoVarLite-Italic[wght]` | 1,064,380 B | 371,596 B |
+| `LatoVar[wght]` | 1,147,728 B | 422,600 B |
+| `LatoVar-Italic[wght]` | 1,195,212 B | 460,064 B |
+| `LatoVarLite[wght]` | 1,022,480 B | 340,736 B |
+| `LatoVarLite-Italic[wght]` | 1,064,380 B | 371,256 B |
 
 The WOFF2 of the full version is 24% (upright and italic) larger than the Lite version.
 
@@ -62,7 +62,7 @@ about 1.5 minutes for the Android tests if the Android SDK is installed.
 |---|---|---|
 | `fl9` | `pipeline.py fl9` | Writes a build copy of each VFJ: without old TT hints, with the design fixes (`design_fixes.py`) and the LatoVar family name. FontLab 9 opens each copy, exports DesignSpace + UFO masters and a hinted "Variable TT", and quits. |
 | `reference` | `pipeline.py reference` | Decomposes glyphs with mixed components/contours in copies of the UFO masters. fontc builds an unhinted reference VF. |
-| `finalize` | `pipeline.py finalize` | Removes the x hints and adds minimum-distance links (`hinting.py`). For the full version, moves the default to Regular. Sets the names, STAT (`wght` + `ital`), style bits and smart dropout control. Writes TTF and WOFF2. |
+| `finalize` | `pipeline.py finalize` | Removes the x hints and adds minimum-distance links (`hinting.py`). For the full version, moves the default to Regular. Sets the names, STAT (`wght` + `ital`), style bits, smart dropout control and the `gasp` grayscale bit. Writes TTF and WOFF2. |
 | `proof` | `pipeline.py proof` | Renders PNG proofs and copies the HTML specimen to `build/LatoVar/proof/`. |
 
 The VFJ sources in `sources/` do not change.
@@ -106,6 +106,10 @@ each of these cases before the change, and is now:
 We did not do a test on Windows.
 
 ## Hinting at small sizes
+
+Limit: use weight 400 or more for text smaller than 14 px. The vertical stems
+and diagonals of weights 100-300 become faint at these sizes, and hints in y
+cannot prevent this.
 
 FontLab rounds the two edges of a thin horizontal stroke to the grid one by
 one, without a link between them. At 9–16 px and light weights, the two

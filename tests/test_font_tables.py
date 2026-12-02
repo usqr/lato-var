@@ -11,7 +11,7 @@ from fontTools.varLib.models import normalizeValue, piecewiseLinearMap
 import hinting
 from config import WEIGHTS
 from conftest import source_unicodes
-from finalize import SMART_DROPOUT, ps_name, style_name
+from finalize import GASP_GRAY, SMART_DROPOUT, ps_name, style_name
 
 pytestmark = pytest.mark.font
 
@@ -126,7 +126,9 @@ def test_hinting_present(font):
         if getattr(glyf[g], "program", None) and glyf[g].program.getBytecode()
     )
     assert hinted / len(font.getGlyphOrder()) > 0.5
-    assert font["gasp"].gaspRange.get(0xFFFF) == 0x0F
+    ranges = font["gasp"].gaspRange
+    assert ranges.get(0xFFFF) == 0x0F
+    assert all(flags & GASP_GRAY for flags in ranges.values())
     assert font["prep"].program.getBytecode().startswith(SMART_DROPOUT)
 
 
