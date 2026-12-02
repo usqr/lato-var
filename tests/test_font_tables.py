@@ -8,6 +8,7 @@ import pytest
 from fontTools.ttLib import TTFont
 from fontTools.varLib.models import normalizeValue, piecewiseLinearMap
 
+import hinting
 from config import WEIGHTS
 from conftest import source_unicodes
 from finalize import SMART_DROPOUT, ps_name, style_name
@@ -148,10 +149,13 @@ X_MOVES = (
 
 def has_x_hints(asm) -> bool:
     """The vectors are x at the start of a program, until the first SVTCA."""
-    if any(line.startswith("SVTCA[1]") for line in asm):
+    if any(line.startswith(("SVTCA[1]", *hinting.VECTOR_OPS)) for line in asm):
         return True
     start = next((i for i, line in enumerate(asm) if line.startswith("SVTCA")), len(asm))
-    return any(line.startswith(X_MOVES) for line in asm[:start])
+    if any(line.startswith(X_MOVES) for line in asm[:start]):
+        return True
+    # FontLab calls only function 0 here. It moves no points.
+    return any(line.startswith("CALL") and asm[i - 1] != "0" for i, line in enumerate(asm[:start]))
 
 
 @pytest.mark.parametrize(
@@ -160,6 +164,8 @@ def has_x_hints(asm) -> bool:
         (["SVTCA[0]", "MDAP[1]", "SVTCA[1]"], True),
         (["MDAP[1]", "SVTCA[0]"], True),
         (["MDRP[00000]"], True),
+        (["SVTCA[0]", "SFVTCA[1]"], True),
+        (["PUSHB[ ]", "1", "2", "3", "CALL[ ]"], True),
         (["PUSHB[ ]", "0", "CALL[ ]", "SVTCA[0]", "MDAP[1]", "IUP[0]"], False),
     ),
 )
