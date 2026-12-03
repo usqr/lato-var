@@ -1,4 +1,4 @@
-# Prototype: no hinting below weight 350
+# Prototype: no hinting from weight 250 to below 350
 
 Prototype fonts for a test on Windows. They are not release fonts. `make.py`
 made them from the fonts of commit `bf9affac1` in `build/LatoVar/fonts/`.
@@ -6,12 +6,43 @@ made them from the fonts of commit `bf9affac1` in `build/LatoVar/fonts/`.
 CAUTION: THESE FONTS HAVE THE SAME NAMES AS THE BUILT FONTS. REMOVE THE BUILT
 FONTS FROM WINDOWS BEFORE YOU INSTALL THEM, AND RESTART WINDOWS.
 
-A `cvt` value changes with `wght` (`cvar`). If it is negative, `prep` disables
-the glyph programs with `INSTCTRL`. Only `cvt `, `cvar`, `prep` and `head`
-differ from the built fonts.
+Two `cvt` values change with `wght` (`cvar`). `prep` disables the glyph
+programs with `INSTCTRL` if the weight is in the range. Only `cvt `, `cvar`,
+`prep` and `head` differ from the built fonts.
 
-- FreeType v35 and v40: at weights 100, 200, 300 and 340 the glyphs are
-  identical to unhinted glyphs. At weights 360, 400 and 700 they do not change.
-- Android (API 35): the light text is more even, but paler. At weight 100 and
-  12 px it is almost invisible.
-- Windows: no test yet.
+FreeType (12 px, 317 characters, four fonts): at weights 260, 300 and 340 the
+glyphs are identical to unhinted glyphs. At weights 100, 200, 240, 360, 400
+and 700 they are identical to the built fonts. The Android test was only for
+the first prototype.
+
+## Windows results
+
+`tools/windows/render.cs` made `windows/*.png` on 2026-12-03, on Windows 11 25H2
+(build 26200.9974). The baseline is the fonts of `df26e0bd4`, which differ from
+those of `bf9affac1` only in `head`.
+
+- Only weight 300 changes, in all six modes and at all sizes from 9 to 14 px.
+  The other weights are identical to the baseline. Weights between 300 and
+  400 have no Windows test.
+- Four Arial images (DirectWrite ClearType) differ between Windows sessions.
+  The cause is not known. Arial did not change.
+
+Mean ink of LatoVar upright at 12 px (baseline to this prototype):
+
+| Mode | 200 | 300 | 400 |
+|---|---|---|---|
+| GDI grayscale | 8.2 | 10.4 to 5.9 | 16.2 |
+| DirectWrite natural symmetric | 10.9 | 13.6 to 9.2 | 19.6 |
+| GDI ClearType | 13.3 | 15.5 to 15.0 | 21.7 |
+
+**Defect: weight 300 is paler than weight 200** in GDI grayscale and DirectWrite
+natural symmetric, upright and italic, at all sizes from 9 to 14 px. At 12 px
+in GDI ClearType, weight 300 is darker than weight 200. Do not use this range
+in the pipeline.
+
+The first prototype (commit `052f99761`, no hinting below 350) kept the order
+of the weights. But at 12 px, upright weight 100 lost 67% ink in GDI grayscale
+and in DirectWrite natural symmetric.
+
+`compare-12px-*.png` show the baseline above the prototype, for GDI grayscale,
+GDI ClearType and DirectWrite natural symmetric.
