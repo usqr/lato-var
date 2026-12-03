@@ -46,3 +46,24 @@ and in DirectWrite natural symmetric.
 
 `compare-12px-*.png` show the baseline above the prototype, for GDI grayscale,
 GDI ClearType and DirectWrite natural symmetric.
+
+## Decision (2026-12-03)
+
+The pipeline does not get this switch. A second check confirmed the Windows
+results above, and found the same defect in Android (API 35). Ink of the
+upright text, in thousands:
+
+| Size | 200 | 300, built fonts | 300, this prototype |
+|---|---|---|---|
+| 9 px | 56 | 70 | 42 |
+| 12 px | 83 | 109 | 77 |
+| 16 px | 126 | 173 | 141 |
+| 28 px | 303 | 465 | 467 |
+
+- At 14-24 px, weight 300 is darker than weight 200, but the order breaks in
+  the axis (at 16 px, weight 260 is paler than weight 240). At 28 and 40 px
+  the order is correct.
+- In GDI monochrome, weight 300 is also paler than weight 200 at some sizes
+  (LatoVar upright: 9, 12 and 13 px).
+- With y hints, a thin horizontal stroke becomes one full pixel. This makes
+  the text uneven, but it also gives most of the ink. The switch removes the two.
