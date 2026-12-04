@@ -74,14 +74,21 @@ FreeType ink of LatoVar upright at 12 px, in thousands (built fonts,
 
 ## Android results
 
-Only the first version (`LOSS = 16`) has an Android test. Android ink,
-upright, in thousands (built fonts to `LOSS = 16`):
+Android API 35, on macOS, on 2026-12-04. Lines: weights 100, 200, 280, 298,
+300, 340, 400 and 700. Android ink, upright, in thousands (built fonts,
+`LOSS = 16`, `LOSS = 8`):
 
 | Size | 100 | 200 | 280 | 300 |
 |---|---|---|---|---|
-| 12 px | 68 to 52 | 83 to 74 | 104 to 102 | 109 |
-| 16 px | 98 to 76 | 126 to 113 | 164 to 162 | 173 |
-| 28 px | 204 to 164 | 303 to 280 | 433 to 432 | 465 |
+| 12 px | 68, 52, 60 | 83, 74, 79 | 104, 102, 104 | 109 |
+| 16 px | 98, 76, 87 | 126, 113, 120 | 164, 162, 164 | 173 |
+| 28 px | 204, 164, 182 | 303, 280, 291 | 433, 432, 434 | 465 |
 
-On Android, the ink increased with weight in the four fonts at 9, 12, 16, 20,
-28 and 40 px. Run the Android test again for `LOSS = 8`.
+With `LOSS = 8`, the ink increases with weight in the four fonts at 9, 12,
+16, 20, 28 and 40 px (48 of 48 lines). Lines from weight 300 are identical to
+the built fonts.
+
+## Other checks on macOS
+
+- `make.py` makes the committed fonts again. Only the `head` table changes.
+- The full test suite passes: 890 passed, 3 skipped.
