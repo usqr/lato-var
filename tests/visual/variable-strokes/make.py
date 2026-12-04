@@ -13,7 +13,7 @@ from fontTools.varLib.models import normalizeValue, piecewiseLinearMap
 
 FONTS = Path("build/LatoVar/fonts")
 LIMIT = 299  # the strokes are thinner below this weight
-LOSS = 16  # at wght 100, the minimum is 64 - LOSS, in 1/64 pixel
+LOSS = 8  # at wght 100, the minimum is 64 - LOSS, in 1/64 pixel
 SIZE = 2000  # the size of the cvt value at the default instance
 ROUND_UP = ["ROUND[01]", "DUP[ ]", "PUSHB[ ]", "0", "EQ[ ]", "IF[ ]", "POP[ ]", "PUSHB[ ]", "64"]
 LINKS = ("MDRP[01100]", "MDRP[11100]")  # minimum distance and rounding
