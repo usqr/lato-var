@@ -30,8 +30,7 @@ Change of the mean ink, LatoVar upright:
 - The italic loses a little less: 22-26% at weight 100 in GDI grayscale, except
   at 11 and 13 px.
 - LatoVar Lite upright loses 25-30% at weight 100 in GDI grayscale at all
-  sizes. LatoVar loses only 7% at 11 px and 10% at 13 px. The cause of this
-  difference is not known.
+  sizes. LatoVar loses only 7% at 11 px and 10% at 13 px.
 - The DirectWrite gdiclassic and natsym images of Arial also changed, by 56 to
   1,281 pixels. Arial is the control, so these changes do not come from the
   fonts.
@@ -41,6 +40,35 @@ Change of the mean ink, LatoVar upright:
   4,225 pixels. Thus these Arial images change from one run to the next, and
   the Arial changes above are probably not related to the font change. The
   Arial images in this folder come from the second run.
+
+### Cause of the 11 px and 13 px values
+
+The prep calculates the stroke minimum as `RCVT(marker) * 64 / RCVT(scale) + 64`.
+`RCVT[ ]` rounds each value to 1/64 pixel, and `DIV[ ]` truncates toward zero.
+In these fonts, the scale was `-lightest * 64 // THIN_LOSS`. Thus the exact
+quotient was −8, and a small rounding error could truncate it to −7.
+
+- In LatoVar (marker −1705), the minimum at weight 100 was 57, not 56, at 86 of
+  the ppems from 6 to 200. These ppems include 11 and 13. The thin strokes
+  thus stayed thicker at these sizes.
+- In LatoVar Lite (marker −2000), the integer model gave an exact quotient at
+  all ppems. But in FreeType, the old Lite upright font at weight 100 and 16 px
+  rendered the same as a font with a minimum of 57. Thus the model is not
+  exact for all renderers.
+
+The fix in `thin_scale()` sets the exact quotient to −8.5. This value is half a
+unit from each integer, so the rounding errors cannot change the truncated
+result. The minimum at weight 100 is now 56 at all ppems from 6 to 200, in all
+styles. `tests/test_thin_minimum.py` and `tests/test_hinting.py` do a test of
+this value.
+
+The fix also moves each step of the minimum between weights 100 and 275 a
+little earlier. At these weights, the minimum can be 1/64 pixel smaller than
+before. The Android baselines changed by 366 to 1,001 pixels for this reason.
+
+This cause is proved for FreeType and Android. It is not proved for Windows.
+The LatoVar images in this folder come from the fonts before the fix. Install
+the fonts from the fix commit, render the images again, and compare them.
 
 The ink is the sum of (255 − gray value) to the right of the labels, in a band
 of 20 px around each baseline.
