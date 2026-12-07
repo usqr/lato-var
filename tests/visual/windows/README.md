@@ -34,7 +34,13 @@ Change of the mean ink, LatoVar upright:
   difference is not known.
 - The DirectWrite gdiclassic and natsym images of Arial also changed, by 56 to
   1,281 pixels. Arial is the control, so these changes do not come from the
-  fonts. Their cause is not known.
+  fonts.
+- A second run of `render.cs` used the same build and the same fonts. All 24
+  LatoVar images and the 6 GDI images of Arial were identical to the first
+  run. The DirectWrite gdiclassic and natsym images of Arial changed by 127 to
+  4,225 pixels. Thus these Arial images change from one run to the next, and
+  the Arial changes above are probably not related to the font change. The
+  Arial images in this folder come from the second run.
 
 The ink is the sum of (255 − gray value) to the right of the labels, in a band
 of 20 px around each baseline.
