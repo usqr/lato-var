@@ -53,33 +53,11 @@ of commit `df26e0bd4` to the fonts of the fix.
 Commit `23b913c03` lets thin strokes keep their natural thickness below weight
 300. The images before this change came from the fonts of commit `df26e0bd4`.
 
-Change of the mean ink, LatoVar upright:
-
-| Size | GDI grayscale 100 | GDI grayscale 200 | DW natsym 100 | DW natsym 200 |
-|---|---|---|---|---|
-| 9 px | −29% | −4% | −14% | −3% |
-| 10 px | −25% | −2% | −13% | −2% |
-| 11 px | −7% | −2% | −12% | −2% |
-| 12 px | −27% | −2% | −14% | −2% |
-| 13 px | −10% | −3% | −13% | −3% |
-| 14 px | −26% | −2% | −13% | −2% |
-
-- At weights 300-900, the ink is identical in all 24 LatoVar and LatoVar Lite
-  images.
-- In GDI ClearType, weights 100 and 200 change by 1% or less.
-- The italic loses a little less: 22-26% at weight 100 in GDI grayscale, except
-  at 11 and 13 px.
-- LatoVar Lite upright loses 25-30% at weight 100 in GDI grayscale at all
-  sizes. LatoVar loses only 7% at 11 px and 10% at 13 px.
-- The DirectWrite gdiclassic and natsym images of Arial also changed, by 56 to
-  1,281 pixels. Arial is the control, so these changes do not come from the
-  fonts.
-- A second run of `render.cs` used the same build and the same fonts. All 24
-  LatoVar images and the 6 GDI images of Arial were identical to the first
-  run. The DirectWrite gdiclassic and natsym images of Arial changed by 127 to
-  4,225 pixels. Thus these Arial images change from one run to the next, and
-  the Arial changes above are probably not related to the font change. The
-  Arial images in this folder come from the second run.
+A second run of `render.cs` used the same build and the same fonts. All 24
+LatoVar images and the 6 GDI images of Arial were identical to the first run.
+The DirectWrite gdiclassic and natsym images of Arial changed by 127 to 4,225
+pixels. Thus these Arial images change from one run to the next, and the
+Arial changes are probably not related to the font changes.
 
 ### Cause of the 11 px and 13 px values
 
