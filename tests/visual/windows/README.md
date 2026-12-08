@@ -1,12 +1,52 @@
 # Windows images
 
-`tools/windows/render.cs` made these images on 2026-12-07 from the fonts of
-commit `0d5ec0334`, on Windows 11 25H2 (build 26200.9974). `gdi` is GDI and
-`dw` is DirectWrite. Arial is the control. Refer to `docs/testing.md` for the
-procedure.
+`tools/windows/render.cs` made these images on 2026-12-08 from the fonts of
+commit `e0bfd3daa`, on Windows 11 25H2 (build 26200.9974). The fonts were
+installed for all users. Their SHA-256 values were:
+
+| File | SHA-256 |
+|---|---|
+| `LatoVar[wght].ttf` | `e7ae85aa…cc1d56` |
+| `LatoVar-Italic[wght].ttf` | `12bd9fff…a87b81` |
+| `LatoVarLite[wght].ttf` | `eda66e99…94b8e1` |
+| `LatoVarLite-Italic[wght].ttf` | `c5886635…0533f0` |
+
+`gdi` is GDI and `dw` is DirectWrite. Arial is the control. Refer to
+`docs/testing.md` for the procedure.
 
 The images are a record. They are not approved baselines, and no test compares
 them.
+
+## Comparison with the images before the fix `e0bfd3daa`
+
+The fix `e0bfd3daa` makes the thin minimum exact at all ppems. The images
+before this fix came from the fonts of commit `0d5ec0334`.
+
+- All 24 LatoVar and LatoVar Lite images changed, but only at weights 100 and
+  200. At weights 300-900, the images are identical.
+- LatoVar Lite changed only at weight 200, by 1-2% of the ink.
+- In GDI grayscale, LatoVar at weight 100 lost 21% of the ink at 11 px and 22%
+  at 13 px. The italic lost 18% at both sizes. The other sizes did not change
+  at weight 100.
+- In DirectWrite natsym, weight 100 changed by 1% or less.
+- The 6 GDI images of Arial and the 2 DirectWrite natsym-gray images of Arial
+  are identical. The other 4 DirectWrite images of Arial changed by 127 to
+  10,471 pixels. These images change from one run to the next (see below).
+
+Thus the fix has the same effect on Windows as on FreeType and Android. The
+11 px and 13 px values are now in line with the other sizes:
+
+| Size | GDI grayscale 100 | GDI grayscale 200 | DW natsym 100 | DW natsym 200 |
+|---|---|---|---|---|
+| 9 px | −29% | −6% | −14% | −4% |
+| 10 px | −25% | −3% | −13% | −2% |
+| 11 px | −27% | −3% | −13% | −3% |
+| 12 px | −27% | −3% | −14% | −3% |
+| 13 px | −30% | −5% | −14% | −3% |
+| 14 px | −26% | −2% | −13% | −2% |
+
+This table gives the change of the mean ink, LatoVar upright, from the fonts
+of commit `df26e0bd4` to the fonts of the fix.
 
 ## Comparison with commit `df26e0bd4`
 
@@ -66,9 +106,8 @@ The fix also moves each step of the minimum between weights 100 and 275 a
 little earlier. At these weights, the minimum can be 1/64 pixel smaller than
 before. The Android baselines changed by 366 to 1,001 pixels for this reason.
 
-This cause is proved for FreeType and Android. It is not proved for Windows.
-The LatoVar images in this folder come from the fonts before the fix. Install
-the fonts from the fix commit, render the images again, and compare them.
+This cause is proved for FreeType, Android, and Windows. The section above
+gives the Windows result.
 
 The ink is the sum of (255 − gray value) to the right of the labels, in a band
 of 20 px around each baseline.
