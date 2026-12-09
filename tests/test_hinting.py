@@ -261,4 +261,6 @@ def test_add_weight_marker_accepts_an_axis_that_contains_the_limit(axis):
     font = axis_font(*axis)
     hinting.add_weight_marker(font)
     assert len(font["cvt "].values) == 2
+    assert (font["cvt "].values[0] < 0) == (axis[1] < hinting.THIN_LIMIT)
+    assert font["cvt "].values[1] > 0
     assert "cvar" in font
