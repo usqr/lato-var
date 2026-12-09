@@ -210,7 +210,7 @@ def thin_scale(lightest_value: int) -> int:
     Thus the exact quotient is -(THIN_LOSS + 0.5), half a unit from each integer.
     """
     scale = -lightest_value * 128 // (2 * THIN_LOSS + 1)
-    if not 0 < abs(scale) <= 32767:
+    if not 0 < scale <= 32767:
         raise ValueError(f"the scale {scale} is not a cvt value (int16, not zero)")
     return scale
 
@@ -223,6 +223,11 @@ def add_weight_marker(font: TTFont) -> tuple[list[str], list[str]]:
     if "cvar" in font:
         raise ValueError("the font already has a cvar table")
     axis = font["fvar"].axes[0]
+    # Strict at the two ends: the marker must have weights on the two sides of THIN_LIMIT.
+    if not axis.minValue < THIN_LIMIT < axis.maxValue:
+        raise ValueError(
+            f"THIN_LIMIT {THIN_LIMIT} is not inside the axis {axis.minValue}-{axis.maxValue}"
+        )
     peak = normalizeValue(THIN_LIMIT, (axis.minValue, axis.defaultValue, axis.maxValue))
     peak = piecewiseLinearMap(peak, font["avar"].segments["wght"])
     if peak == 0:
