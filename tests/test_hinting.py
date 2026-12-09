@@ -194,7 +194,7 @@ def test_thin_scale_gives_the_lightest_minimum_at_each_ppem(lightest):
     assert minimums == {64 - hinting.THIN_LOSS}
 
 
-@pytest.mark.parametrize("lightest", [0, -4400])
+@pytest.mark.parametrize("lightest", [0, 1705, -4400])
 def test_thin_scale_rejects_a_value_that_is_not_a_cvt_value(lightest):
     with pytest.raises(ValueError, match="int16"):
         hinting.thin_scale(lightest)
@@ -248,7 +248,17 @@ def test_add_weight_marker_rejects_the_limit_as_the_default_weight():
         hinting.add_weight_marker(font)
 
 
-@pytest.mark.parametrize("axis", [(299, 400, 900), (350, 400, 900), (100, 200, 250)])
+@pytest.mark.parametrize(
+    "axis", [(299, 400, 900), (350, 400, 900), (100, 200, 250), (100, 200, 299)]
+)
 def test_add_weight_marker_rejects_an_axis_that_does_not_contain_the_limit(axis):
     with pytest.raises(ValueError, match="inside the axis"):
         hinting.add_weight_marker(axis_font(*axis))
+
+
+@pytest.mark.parametrize("axis", [(100, 400, 900), (100, 200, 900)])
+def test_add_weight_marker_accepts_an_axis_that_contains_the_limit(axis):
+    font = axis_font(*axis)
+    hinting.add_weight_marker(font)
+    assert len(font["cvt "].values) == 2
+    assert "cvar" in font
