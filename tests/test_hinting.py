@@ -3,9 +3,12 @@
 import pytest
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.ttGlyphPen import TTGlyphPen
+from fontTools.ttLib import newTable
+from fontTools.ttLib.tables._f_v_a_r import Axis
 from fontTools.ttLib.tables.ttProgram import Program
 
 import hinting
+from conftest import stroke_minimum
 
 # A bar from y=0 to y=20 with a point in the middle of each long edge.
 # Counter-clockwise (PostScript direction, as FontLab exports it): the ink is on
@@ -123,3 +126,116 @@ def test_remove_x_hints_rejects_other_vector_instructions(asm):
     """The rule knows only SVTCA. With other vectors it could remove y hints."""
     with pytest.raises(ValueError, match="vector"):
         hinting.remove_x_hints(bar_font([*asm, "IUP[0]", "IUP[1]"]))
+
+
+def test_replace_once_needs_exactly_one_match():
+    assert hinting.replace_once(["a", "b", "c"], ["b"], ["x", "y"]) == ["a", "x", "y", "c"]
+    with pytest.raises(ValueError, match="found 2"):
+        hinting.replace_once(["b", "b"], ["b"], ["x"])
+    with pytest.raises(ValueError, match="found 0"):
+        hinting.replace_once(["a"], ["b"], ["x"])
+
+
+def test_choose_puts_the_two_branches_in_if_else():
+    assert hinting.choose(["T"], ["A"], ["B"]) == ["T", "IF[ ]", "A", "ELSE[ ]", "B", "EIF[ ]"]
+
+
+def thin_font(asm: list[str]):
+    font = bar_font(asm)
+    font["maxp"].maxSizeOfInstructions = 0
+    font["prep"] = newTable("prep")
+    font["prep"].program = Program()
+    font["prep"].program.fromAssembly(["PUSHB[ ]", "1", "POP[ ]"])
+    return font
+
+
+def ops(program) -> list[str]:
+    return [line.split("\t")[0].strip() for line in program.getAssembly()]
+
+
+def test_thin_links_makes_rounded_links_conditional():
+    start = ["SVTCA[0]", "PUSHB[ ]", "0", "SRP0[ ]", "PUSHB[ ]", "1"]
+    font = thin_font([*start, "MDRP[01100]"])
+    test, push = ["PUSHB[ ]", "9", "RCVT[ ]"], ["PUSHB[ ]", "8", "RCVT[ ]"]
+    hinting.thin_links(font, test, push)
+    glyph = font["glyf"]["bar"].program
+    expected = [*start, *test, "IF[ ]", "MDRP[01000]", "ELSE[ ]", "MDRP[01100]", "EIF[ ]"]
+    assert ops(glyph) == ops(bar_font(expected)["glyf"]["bar"].program)
+    smd = [*test, "IF[ ]", *push, "SMD[ ]", "EIF[ ]"]
+    assert ops(font["prep"].program) == ["PUSHB[ ]", "1", "POP[ ]", *smd]
+    assert font["maxp"].maxSizeOfInstructions == len(glyph.getBytecode())
+
+
+def test_thin_links_keeps_links_without_minimum_distance():
+    asm = ["SVTCA[0]", "PUSHB[ ]", "0", "SRP0[ ]", "PUSHB[ ]", "1", "MDRP[00100]"]
+    font = thin_font(asm)
+    expected = ops(font["glyf"]["bar"].program)
+    hinting.thin_links(font, ["PUSHB[ ]", "9", "RCVT[ ]"], ["PUSHB[ ]", "8", "RCVT[ ]"])
+    assert ops(font["glyf"]["bar"].program) == expected
+
+
+def test_add_weight_marker_rejects_a_font_with_cvar():
+    font = bar_font(ROUND_BOTH)
+    font["cvar"] = newTable("cvar")
+    with pytest.raises(ValueError, match="cvar"):
+        hinting.add_weight_marker(font)
+
+
+def test_add_thin_minimum_keeps_a_font_without_hinting_tables():
+    font = bar_font(ROUND_BOTH)
+    hinting.add_thin_minimum(font)
+    assert "cvar" not in font
+
+
+@pytest.mark.parametrize("lightest", [-1705, -2000])
+def test_thin_scale_gives_the_lightest_minimum_at_each_ppem(lightest):
+    scale = hinting.thin_scale(lightest)
+    minimums = {stroke_minimum(lightest, scale, ppem, 2000) for ppem in range(6, 201)}
+    assert minimums == {64 - hinting.THIN_LOSS}
+
+
+@pytest.mark.parametrize("lightest", [0, -4400])
+def test_thin_scale_rejects_a_value_that_is_not_a_cvt_value(lightest):
+    with pytest.raises(ValueError, match="int16"):
+        hinting.thin_scale(lightest)
+
+
+def fpgm_font(asm: list[str]):
+    font = thin_font([])
+    font["fpgm"] = newTable("fpgm")
+    font["fpgm"].program = Program()
+    font["fpgm"].program.fromAssembly(asm)
+    return font
+
+
+def test_thin_function_adds_the_minimum_to_the_two_round_up_blocks():
+    down = [*hinting.ROUND_UP, "NEG[ ]", "EIF[ ]"]
+    up = [*hinting.ROUND_UP, "EIF[ ]"]
+    font = fpgm_font([*down, *up])
+    test, push = ["PUSHB[ ]", "9", "RCVT[ ]"], ["PUSHB[ ]", "8", "RCVT[ ]"]
+    hinting.thin_function(font, test, push)
+    thin = ["DUP[ ]", "ABS[ ]", "PUSHB[ ]", "64", "LT[ ]", *test, "AND[ ]"]
+    expected = [
+        *hinting.choose(thin, [*push, "NEG[ ]", "MIN[ ]"], down),
+        *hinting.choose(thin, [*push, "MAX[ ]"], up),
+    ]
+    assert ops(font["fpgm"].program) == ops(fpgm_font(expected)["fpgm"].program)
+
+
+def test_thin_function_stops_when_function_3_changes():
+    font = fpgm_font([*hinting.ROUND_UP, "EIF[ ]"])  # no block for negative distances
+    with pytest.raises(ValueError, match="found 0"):
+        hinting.thin_function(font, ["PUSHB[ ]", "9", "RCVT[ ]"], ["PUSHB[ ]", "8", "RCVT[ ]"])
+
+
+def test_add_weight_marker_rejects_the_limit_as_the_default_weight():
+    font = bar_font(ROUND_BOTH)
+    axis = Axis()
+    axis.axisTag, axis.minValue, axis.maxValue = "wght", 100, 900
+    axis.defaultValue = hinting.THIN_LIMIT
+    font["fvar"] = newTable("fvar")
+    font["fvar"].axes = [axis]
+    font["avar"] = newTable("avar")
+    font["avar"].segments = {"wght": {-1.0: -1.0, 0.0: 0.0, 1.0: 1.0}}
+    with pytest.raises(ValueError, match="default weight"):
+        hinting.add_weight_marker(font)
