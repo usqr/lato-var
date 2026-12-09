@@ -4,6 +4,7 @@ import pytest
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib import newTable
+from fontTools.ttLib.tables._f_v_a_r import Axis
 from fontTools.ttLib.tables.ttProgram import Program
 
 import hinting
@@ -165,7 +166,7 @@ def test_thin_links_makes_rounded_links_conditional():
     assert font["maxp"].maxSizeOfInstructions == len(glyph.getBytecode())
 
 
-def test_thin_links_keeps_links_without_rounding():
+def test_thin_links_keeps_links_without_minimum_distance():
     asm = ["SVTCA[0]", "PUSHB[ ]", "0", "SRP0[ ]", "PUSHB[ ]", "1", "MDRP[00100]"]
     font = thin_font(asm)
     expected = ops(font["glyf"]["bar"].program)
@@ -191,3 +192,50 @@ def test_thin_scale_gives_the_lightest_minimum_at_each_ppem(lightest):
     scale = hinting.thin_scale(lightest)
     minimums = {stroke_minimum(lightest, scale, ppem, 2000) for ppem in range(6, 201)}
     assert minimums == {64 - hinting.THIN_LOSS}
+
+
+@pytest.mark.parametrize("lightest", [0, -4400])
+def test_thin_scale_rejects_a_value_that_is_not_a_cvt_value(lightest):
+    with pytest.raises(ValueError, match="int16"):
+        hinting.thin_scale(lightest)
+
+
+def fpgm_font(asm: list[str]):
+    font = thin_font([])
+    font["fpgm"] = newTable("fpgm")
+    font["fpgm"].program = Program()
+    font["fpgm"].program.fromAssembly(asm)
+    return font
+
+
+def test_thin_function_adds_the_minimum_to_the_two_round_up_blocks():
+    down = [*hinting.ROUND_UP, "NEG[ ]", "EIF[ ]"]
+    up = [*hinting.ROUND_UP, "EIF[ ]"]
+    font = fpgm_font([*down, *up])
+    test, push = ["PUSHB[ ]", "9", "RCVT[ ]"], ["PUSHB[ ]", "8", "RCVT[ ]"]
+    hinting.thin_function(font, test, push)
+    thin = ["DUP[ ]", "ABS[ ]", "PUSHB[ ]", "64", "LT[ ]", *test, "AND[ ]"]
+    expected = [
+        *hinting.choose(thin, [*push, "NEG[ ]", "MIN[ ]"], down),
+        *hinting.choose(thin, [*push, "MAX[ ]"], up),
+    ]
+    assert ops(font["fpgm"].program) == ops(fpgm_font(expected)["fpgm"].program)
+
+
+def test_thin_function_stops_when_function_3_changes():
+    font = fpgm_font([*hinting.ROUND_UP, "EIF[ ]"])  # no block for negative distances
+    with pytest.raises(ValueError, match="found 0"):
+        hinting.thin_function(font, ["PUSHB[ ]", "9", "RCVT[ ]"], ["PUSHB[ ]", "8", "RCVT[ ]"])
+
+
+def test_add_weight_marker_rejects_the_limit_as_the_default_weight():
+    font = bar_font(ROUND_BOTH)
+    axis = Axis()
+    axis.axisTag, axis.minValue, axis.maxValue = "wght", 100, 900
+    axis.defaultValue = hinting.THIN_LIMIT
+    font["fvar"] = newTable("fvar")
+    font["fvar"].axes = [axis]
+    font["avar"] = newTable("avar")
+    font["avar"].segments = {"wght": {-1.0: -1.0, 0.0: 0.0, 1.0: 1.0}}
+    with pytest.raises(ValueError, match="default weight"):
+        hinting.add_weight_marker(font)

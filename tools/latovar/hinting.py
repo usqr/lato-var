@@ -194,8 +194,10 @@ def remove_x_hints(font: TTFont) -> int:
 # strokes get one pixel, so these weights get almost the same ink as weight 300
 # and the strokes are uneven. Below THIN_LIMIT, a stroke thinner than one pixel
 # keeps its natural thickness, with a minimum that goes from 0.875 pixel at
-# weight 100 to one pixel at THIN_LIMIT. Strokes of one pixel or more keep the
-# FontLab rounding. From THIN_LIMIT + 1, the instructions do not change.
+# weight 100 to one pixel at THIN_LIMIT. In function 3, strokes of one pixel or
+# more keep the FontLab rounding. But the glyph links (ROUNDED_LINKS) stop
+# rounding for all distances below THIN_LIMIT, thus some edges are not on the
+# pixel grid there. From THIN_LIMIT + 1, the instructions do not change.
 #
 # A cvt value with a cvar delta is the weight marker: it is negative below
 # THIN_LIMIT. A second cvt value scales the marker to the minimum.
@@ -207,7 +209,10 @@ def thin_scale(lightest_value: int) -> int:
     RCVT[ ] rounds the marker and the scale separately, and DIV[ ] truncates toward zero.
     Thus the exact quotient is -(THIN_LOSS + 0.5), half a unit from each integer.
     """
-    return -lightest_value * 128 // (2 * THIN_LOSS + 1)
+    scale = -lightest_value * 128 // (2 * THIN_LOSS + 1)
+    if not 0 < abs(scale) <= 32767:
+        raise ValueError(f"the scale {scale} is not a cvt value (int16, not zero)")
+    return scale
 
 
 def add_weight_marker(font: TTFont) -> tuple[list[str], list[str]]:
@@ -220,6 +225,8 @@ def add_weight_marker(font: TTFont) -> tuple[list[str], list[str]]:
     axis = font["fvar"].axes[0]
     peak = normalizeValue(THIN_LIMIT, (axis.minValue, axis.defaultValue, axis.maxValue))
     peak = piecewiseLinearMap(peak, font["avar"].segments["wght"])
+    if peak == 0:
+        raise ValueError("THIN_LIMIT is the default weight: the marker has no region")
     light = axis.defaultValue < THIN_LIMIT
     value = -MARKER_SIZE if light else MARKER_SIZE
     values = font["cvt "].values
