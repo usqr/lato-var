@@ -228,14 +228,27 @@ def test_thin_function_stops_when_function_3_changes():
         hinting.thin_function(font, ["PUSHB[ ]", "9", "RCVT[ ]"], ["PUSHB[ ]", "8", "RCVT[ ]"])
 
 
-def test_add_weight_marker_rejects_the_limit_as_the_default_weight():
+def axis_font(minimum: int, default: int, maximum: int):
     font = bar_font(ROUND_BOTH)
     axis = Axis()
-    axis.axisTag, axis.minValue, axis.maxValue = "wght", 100, 900
-    axis.defaultValue = hinting.THIN_LIMIT
+    axis.axisTag = "wght"
+    axis.minValue, axis.defaultValue, axis.maxValue = minimum, default, maximum
     font["fvar"] = newTable("fvar")
     font["fvar"].axes = [axis]
     font["avar"] = newTable("avar")
     font["avar"].segments = {"wght": {-1.0: -1.0, 0.0: 0.0, 1.0: 1.0}}
+    font["cvt "] = newTable("cvt ")
+    font["cvt "].values = []
+    return font
+
+
+def test_add_weight_marker_rejects_the_limit_as_the_default_weight():
+    font = axis_font(100, hinting.THIN_LIMIT, 900)
     with pytest.raises(ValueError, match="default weight"):
         hinting.add_weight_marker(font)
+
+
+@pytest.mark.parametrize("axis", [(299, 400, 900), (350, 400, 900), (100, 200, 250)])
+def test_add_weight_marker_rejects_an_axis_that_does_not_contain_the_limit(axis):
+    with pytest.raises(ValueError, match="inside the axis"):
+        hinting.add_weight_marker(axis_font(*axis))
